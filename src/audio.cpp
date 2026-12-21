@@ -129,7 +129,7 @@ namespace audio {
 
   void capture(safe::mail_t mail, config_t config, void *channel_data) {
     auto shutdown_event = mail->event<bool>(mail::shutdown);
-    if (!config::audio.stream || config.input_only) {
+    if (!config::audio.stream || (config.input_only && !config::input.input_only_audio)) {
       shutdown_event->view();
       return;
     }

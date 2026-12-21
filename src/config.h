@@ -213,6 +213,7 @@ namespace config {
     bool native_pen_touch;
 
     bool enable_input_only_mode;
+    bool input_only_audio;
     bool forward_rumble;
   };
 
