@@ -1,0 +1,88 @@
+name: Build Windows Apollo (input_only_audio)
+
+on:
+  push:
+    branches:
+      - zjy/input-only-audio
+  workflow_dispatch:
+
+env:
+  BRANCH: zjy/input-only-audio
+  BUILD_VERSION: v0.4.6
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup official Node.js (avoid MSYS2 nodejs gcc crash)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-MinHook
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-zlib
+
+      - name: Verify toolchain and Node.js
+        run: |
+          which gcc g++ cmake ninja npm || true
+          gcc --version | head -n 1
+          cmake --version | head -n 1
+          ninja --version
+          npm --version
+
+      - name: Configure CMake
+        run: |
+          export COMMIT="${GITHUB_SHA::7}"
+          cmake -B build -G Ninja -S . \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_DOCS=OFF \
+            -DBUILD_TESTS=OFF \
+            -DBUILD_WERROR=OFF \
+            -DSUNSHINE_ENABLE_TRAY=ON
+
+      - name: Build sunshine.exe
+        run: |
+          ninja -C build sunshine
+
+      - name: Inspect DLL dependencies and checksum
+        run: |
+          ls -lh build/sunshine.exe
+          sha256sum build/sunshine.exe | tee build/sunshine.exe.sha256
+          ldd build/sunshine.exe | tee build/ldd.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: apollo-win-input-only-audio
+          if-no-files-found: error
+          path: |
+            build/sunshine.exe
+            build/sunshine.exe.sha256
+            build/ldd.txt
