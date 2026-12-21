@@ -57,15 +57,28 @@ jobs:
           ninja --version
           npm --version
 
+      - name: Pre-fetch Boost 1.88.0 and work around CMake 4.x source_group check
+        run: |
+          mkdir -p _deps_cache
+          curl -fsSL -o _deps_cache/boost-1.88.0-cmake.tar.xz \
+            "https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.xz"
+          echo "f48b48390380cfb94a629872346e3a81370dc498896f16019ade727ab72eb1ec  _deps_cache/boost-1.88.0-cmake.tar.xz" | sha256sum -c -
+          (cd _deps_cache && cmake -E tar xf boost-1.88.0-cmake.tar.xz)
+          # CMake 4.x rejects source_group(TREE ...) when a file sits outside the prefix directory
+          perl -0777 -i -pe 's/\bsource_group\s*\([^)]*\)//g' _deps_cache/boost-1.88.0/libs/locale/CMakeLists.txt
+          sed -n '230,245p' _deps_cache/boost-1.88.0/libs/locale/CMakeLists.txt || true
+
       - name: Configure CMake
         run: |
           export COMMIT="${GITHUB_SHA::7}"
+          BOOST_DIR="$(cygpath -m "${PWD}/_deps_cache/boost-1.88.0")"
           cmake -B build -G Ninja -S . \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_DOCS=OFF \
             -DBUILD_TESTS=OFF \
             -DBUILD_WERROR=OFF \
-            -DSUNSHINE_ENABLE_TRAY=ON
+            -DSUNSHINE_ENABLE_TRAY=ON \
+            -DFETCHCONTENT_SOURCE_DIR_BOOST="${BOOST_DIR}"
 
       - name: Build sunshine.exe
         run: |
