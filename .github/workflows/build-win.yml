@@ -82,7 +82,7 @@ jobs:
 
       - name: Build sunshine.exe
         run: |
-          ninja -C build sunshine
+          ninja -C build -k 0 sunshine
 
       - name: Inspect DLL dependencies and checksum
         run: |
